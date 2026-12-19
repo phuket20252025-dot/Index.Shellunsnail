@@ -1,0 +1,628 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ShellunSnail Studio v1.0</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10131b;color:#edf1fa;font-family:Arial}
+header{padding:16px;background:#191f2d;border-bottom:1px solid #30394b}
+header h2{margin:0}
+small,.status{color:#9daac0}
+nav{display:flex;gap:7px;padding:10px;background:#171d29;overflow:auto}
+button{background:#293449;color:white;border:0;padding:11px 14px;border-radius:8px;cursor:pointer}
+button:active{opacity:.7}
+.primary{background:#3978e8}
+.ai-btn{background:#7654d8}
+main{padding:12px;max-width:1000px;margin:auto}
+.panel{background:#191f2d;border:1px solid #30394b;border-radius:10px;padding:12px;margin-bottom:12px}
+textarea{width:100%;height:52vh;background:#0b0e15;color:#b8f5c8;border:1px solid #344057;border-radius:9px;padding:13px;font:14px monospace;resize:vertical}
+.row{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
+.hidden{display:none!important}
+#console,#aiOutput{background:#080b11;color:#a9edb8;padding:12px;min-height:60px;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px}
+#frame{width:100%;height:65vh;background:white;border:0;border-radius:9px}
+input,select{width:100%;padding:11px;background:#0b0e15;color:white;border:1px solid #344057;border-radius:8px}
+input[type=file]{display:none}
+label{display:block;margin:10px 0 6px}
+#aiTask{height:110px}
+.note{background:#25213a;border:1px solid #55438c;padding:12px;border-radius:8px;line-height:1.7;font-size:13px}
+.status{font-size:12px}
+</style>
+</head>
+<body>
+
+<header>
+<h2>🐌 ShellunSnail Studio</h2>
+<small>Version 1.0 · Thai Language Edition</small>
+<p class="status" id="connection">กำลังตรวจสอบ...</p>
+</header>
+
+<nav>
+<button onclick="page('editor')">⌨️ Editor</button>
+<button onclick="page('examples')">📦 Examples</button>
+<button onclick="page('preview')">▶ Preview</button>
+<button class="ai-btn" onclick="page('ai')">🧠 AI</button>
+</nav>
+
+<main>
+
+<section id="editor">
+<div class="panel">
+<h3>🐌 ShellunSnail Editor</h3>
+<div class="row">
+<button class="primary" onclick="run()">▶ Run</button>
+<button onclick="saveFile()">Save .ShellunSnail</button>
+<button onclick="$('file').click()">Import File</button>
+<button onclick="exportHTML()">Export HTML</button>
+<input id="file" type="file" accept=".ShellunSnail,.txt" onchange="openFile(event)">
+</div>
+<textarea id="code" spellcheck="false"></textarea>
+</div>
+
+<div class="panel">
+<h3>Console</h3>
+<div id="console">ShellunSnail v1.0 Ready...</div>
+</div>
+</section>
+
+<section id="examples" class="hidden">
+<div class="panel">
+<h3>ตัวอย่างภาษา ShellunSnail</h3>
+<div class="row">
+<button onclick="example('hello')">Hello World</button>
+<button onclick="example('button')">ปุ่มกด</button>
+<button onclick="example('website')">เว็บไซต์</button>
+<button onclick="example('variable')">ตัวแปร</button>
+<button onclick="example('advanced')">HTML ขั้นสูง</button>
+</div>
+</div>
+</section>
+
+<section id="preview" class="hidden">
+<div class="panel">
+<h3>Live Preview</h3>
+<div class="row">
+<button onclick="run()">↻ Refresh</button>
+<button onclick="page('editor')">Back Editor</button>
+</div>
+<iframe id="frame" sandbox="allow-scripts allow-forms allow-modals"></iframe>
+</div>
+</section>
+
+<section id="ai" class="hidden">
+<div class="panel">
+<h3>🧠 ShellunSnail AI</h3>
+<div class="note">
+แก้: แก้ปุ่มให้ทำงาน<br>
+สร้าง: สร้างเกมทายเลข<br>
+เพิ่ม: เพิ่มระบบคะแนน<br>
+อธิบาย: อธิบายโค้ดนี้
+</div>
+
+<label>เลือกโมเดล</label>
+<select id="model">
+<option value="openai/gpt-oss-20b">GPT OSS 20B</option>
+<option value="openai/gpt-oss-120b">GPT OSS 120B</option>
+</select>
+
+<label>คำสั่งของมึง</label>
+<textarea id="aiTask" placeholder="สร้าง: เว็บไซต์แนะนำตัว"></textarea>
+
+<div class="row">
+<button class="ai-btn" id="ask" onclick="askAI()">ส่งให้ AI</button>
+<button onclick="clearAI()">ล้าง</button>
+</div>
+
+<p class="status" id="aiStatus">พร้อมใช้งานเมื่อเชื่อมต่อเซิร์ฟเวอร์</p>
+<h3>คำตอบ</h3>
+<div id="aiOutput">รอคำสั่ง...</div>
+<div class="row">
+<button id="apply" class="hidden" onclick="applyAI()">ใช้โค้ดใน Editor</button>
+<button onclick="copyAI()">คัดลอก</button>
+</div>
+</div>
+</section>
+
+</main>
+
+<script>
+"use strict";
+
+const $=id=>document.getElementById(id);
+
+let aiAnswer="";
+let aiCode="";
+
+const examples={
+
+hello:`เว็บ "Hello World" {
+พื้นหลัง: "#10131b"
+สีข้อความ: "white"
+จัดข้อความ: "กลาง"
+
+หัวข้อ "สวัสดีชาวโลก 🐌"
+ข้อความ "นี่คือภาษา ShellunSnail"
+ข้อความ "ภาษาเขียนเว็บที่ใช้ภาษาไทย"
+}`,
+
+button:`เว็บ "Button Demo" {
+พื้นหลัง: "#10131b"
+สีข้อความ: "white"
+จัดข้อความ: "กลาง"
+
+หัวข้อ "ทดสอบปุ่ม"
+ข้อความ "ลองกดปุ่มด้านล่าง"
+
+ปุ่ม "กดฉัน" {
+เมื่อกด {
+แจ้งเตือน "Hello Thanwa!"
+}
+}
+}`,
+
+website:`เว็บ "My Website" {
+พื้นหลัง: "#10131b"
+สีข้อความ: "white"
+จัดข้อความ: "กลาง"
+
+หัวข้อ "THANWA WEBSITE"
+ข้อความ "ยินดีต้อนรับเข้าสู่เว็บไซต์ของฉัน"
+ข้อความ "สร้างด้วย ShellunSnail"
+
+ปุ่ม "เริ่มต้น" {
+เมื่อกด {
+แจ้งเตือน "ยินดีต้อนรับ!"
+}
+}
+}`,
+
+variable:`เว็บ "Variable Demo" {
+พื้นหลัง: "#10131b"
+สีข้อความ: "white"
+จัดข้อความ: "กลาง"
+
+ตัวแปร คะแนน = 100
+ตัวแปร ชื่อ = "Thanwa"
+
+หัวข้อ "ระบบตัวแปร"
+ข้อความ "ตัวอย่างการประกาศตัวแปร"
+แสดง คะแนน
+แสดง ชื่อ
+}`,
+
+advanced:`เว็บ "Advanced Demo" {
+
+HTML """
+<h1>Advanced HTML</h1>
+<p>เขียน HTML เองได้ด้วย</p>
+<button onclick="hello()">ทดสอบ JavaScript</button>
+"""
+
+CSS """
+body {
+ background:#10131b;
+ color:white;
+ text-align:center;
+ padding:50px;
+}
+"""
+
+JavaScript """
+function hello(){
+ alert('Hello from JavaScript!');
+}
+"""
+}`
+};
+
+function page(name){
+ ['editor','examples','preview','ai'].forEach(id=>{
+  $(id).classList.toggle('hidden',id!==name);
+ });
+}
+
+function log(text){
+ $('console').textContent=text;
+}
+
+function extract(source,name){
+ const re=new RegExp(name+'\\s*"""([\\s\\S]*?)"""','i');
+ const match=source.match(re);
+ return match?match[1]:'';
+}
+
+function escapeHTML(text){
+ return String(text).replace(/[&<>"']/g,c=>({
+ '&':'&amp;',
+ '<':'&lt;',
+ '>':'&gt;',
+ '"':'&quot;',
+ "'":'&#39;'
+ })[c]);
+}
+
+/* SHELLUNSNAIL COMPILER */
+
+function compile(source){
+
+ let html='';
+ let css='';
+ let js='';
+ let output=[];
+
+ const titleMatch=source.match(/เว็บ\s+"([^"]+)"/);
+ const title=titleMatch?titleMatch[1]:'ShellunSnail Website';
+
+ const rawHTML=extract(source,'HTML');
+ const rawCSS=extract(source,'CSS');
+ const rawJS=extract(source,'JavaScript');
+
+ // ตัดส่วน HTML/CSS/JavaScript ขั้นสูงออกก่อน
+ let program=source.replace(
+  /(?:HTML|CSS|JavaScript)\s*"""[\s\S]*?"""/gi,''
+ );
+
+ // คำสั่งตั้งค่าหน้าเว็บ
+ let background='#ffffff';
+ let color='#111111';
+ let align='left';
+
+ const bg=program.match(/พื้นหลัง\s*:\s*"([^"]+)"/);
+ const fg=program.match(/สีข้อความ\s*:\s*"([^"]+)"/);
+ const al=program.match(/จัดข้อความ\s*:\s*"(กลาง|ซ้าย|ขวา)"/);
+
+ if(bg)background=bg[1];
+ if(fg)color=fg[1];
+
+ if(al){
+  align={
+   'กลาง':'center',
+   'ซ้าย':'left',
+   'ขวา':'right'
+  }[al[1]];
+ }
+
+ // ตัวแปร
+ const variables={};
+
+ for(const match of program.matchAll(
+  /ตัวแปร\s+([a-zA-Zก-๙_$][\wก-๙$]*)\s*=\s*("[^"]*"|'[^']*'|-?\d+(?:\.\d+)?)/g
+ )){
+  let value=match[2];
+
+  if(/^["']/.test(value)){
+   value=value.slice(1,-1);
+  }else{
+   value=Number(value);
+  }
+
+  variables[match[1]]=value;
+ }
+
+ // ปุ่มและเหตุการณ์
+ const buttonRegex=
+ /ปุ่ม\s+"([^"]+)"\s*\{\s*เมื่อกด\s*\{\s*แจ้งเตือน\s+"([^"]*)"\s*\}\s*\}/g;
+
+ let buttons='';
+
+ for(const match of program.matchAll(buttonRegex)){
+  const label=escapeHTML(match[1]);
+  const message=JSON.stringify(match[2]);
+
+  buttons+=`
+  <button onclick='alert(${message})'>${label}</button>
+  `;
+ }
+
+ program=program.replace(buttonRegex,'');
+
+ // หัวข้อ
+ for(const match of program.matchAll(/หัวข้อ\s+"([^"]*)"/g)){
+  html+=`<h1>${escapeHTML(match[1])}</h1>`;
+ }
+
+ // ข้อความ
+ for(const match of program.matchAll(/ข้อความ\s+"([^"]*)"/g)){
+  html+=`<p>${escapeHTML(match[1])}</p>`;
+ }
+
+ // แสดงตัวแปรหรือข้อความใน Console
+ for(const match of program.matchAll(/แสดง\s+(.+)/g)){
+  const value=match[1].trim();
+
+  if(Object.prototype.hasOwnProperty.call(variables,value)){
+   output.push(value+' = '+variables[value]);
+  }else if(/^["'].*["']$/.test(value)){
+   output.push(value.slice(1,-1));
+  }else{
+   output.push(value);
+  }
+ }
+
+ // แสดงตัวแปรบนหน้าเว็บ
+ for(const [name,value] of Object.entries(variables)){
+  html+=`<p>${escapeHTML(name)}: ${escapeHTML(value)}</p>`;
+ }
+
+ html+=buttons;
+ html+=rawHTML;
+
+ css=`
+ body{
+  margin:0;
+  padding:35px 20px;
+  background:${background};
+  color:${color};
+  text-align:${align};
+  font-family:Arial,sans-serif;
+ }
+ h1{font-size:32px}
+ p{font-size:17px}
+ button{
+  background:#3978e8;
+  color:white;
+  padding:13px 22px;
+  border:0;
+  border-radius:9px;
+  margin:8px;
+  cursor:pointer;
+ }
+ ${rawCSS}
+ `;
+
+ js=rawJS;
+
+ return {title,html,css,js,output};
+}
+
+/* HTML GENERATOR */
+
+function makeHTML(result){
+
+ return `<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escapeHTML(result.title)}</title>
+<style>${result.css}</style>
+</head>
+<body>
+${result.html}
+<script>
+window.onerror=function(message){
+ document.body.insertAdjacentHTML(
+  'beforeend',
+  '<pre style="color:red"></pre>'
+ );
+ document.querySelector('pre:last-child').textContent=message;
+};
+try{
+${result.js}
+}catch(error){
+ document.body.insertAdjacentHTML(
+  'beforeend',
+  '<pre style="color:red"></pre>'
+ );
+ document.querySelector('pre:last-child').textContent=error.message;
+}
+<\/script>
+</body>
+</html>`;
+}
+
+function run(){
+ try{
+  const result=compile($('code').value);
+  const html=makeHTML(result);
+
+  $('frame').srcdoc=html;
+
+  log(
+   'Compilation Successful!\n'+
+   'Title: '+result.title+'\n'+
+   'Output:\n'+
+   (result.output.join('\n')||'No output')
+  );
+
+  page('preview');
+
+ }catch(error){
+  log('COMPILER ERROR: '+error.message);
+ }
+}
+
+/* FILE SYSTEM */
+
+function download(blob,name){
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');
+ a.href=url;
+ a.download=name;
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+
+function saveFile(){
+ download(
+  new Blob([$('code').value],{
+   type:'text/plain;charset=utf-8'
+  }),
+  'Project.ShellunSnail'
+ );
+}
+
+function exportHTML(){
+ try{
+  const result=compile($('code').value);
+  const html=makeHTML(result);
+
+  download(
+   new Blob([html],{type:'text/html;charset=utf-8'}),
+   'ShellunSnail-Export.html'
+  );
+ }catch(error){
+  log('Export Error: '+error.message);
+ }
+}
+
+function openFile(event){
+ const file=event.target.files[0];
+ if(!file)return;
+
+ if(!/\.(shellunsnail|txt)$/i.test(file.name)){
+  log('ไฟล์นี้ไม่ใช่ ShellunSnail');
+  event.target.value='';
+  return;
+ }
+
+ const reader=new FileReader();
+
+ reader.onload=()=>{
+  $('code').value=reader.result;
+  log('Imported: '+file.name);
+  page('editor');
+ };
+
+ reader.onerror=()=>log('อ่านไฟล์ไม่สำเร็จ');
+
+ reader.readAsText(file);
+ event.target.value='';
+}
+
+/* EXAMPLES */
+
+function example(name){
+ $('code').value=examples[name]||examples.hello;
+ log('Loaded Example: '+name);
+ page('editor');
+}
+
+/* AI SYSTEM */
+
+function extractAICode(answer){
+ const matches=[...answer.matchAll(
+  /```(?:html|javascript|js|css|shellunsnail|text)?\s*\n?([\s\S]*?)```/gi
+ )];
+
+ if(!matches.length)return '';
+
+ // เลือก code block ที่ยาวที่สุด
+ return matches
+  .map(m=>m[1].trim())
+  .sort((a,b)=>b.length-a.length)[0];
+}
+
+async function askAI(){
+
+ const task=$('aiTask').value.trim();
+
+ if(!task){
+  $('aiStatus').textContent='ใส่คำสั่งก่อน';
+  return;
+ }
+
+ if(!navigator.onLine){
+  $('aiStatus').textContent='ไม่มีอินเทอร์เน็ต';
+  return;
+ }
+
+ const button=$('ask');
+ button.disabled=true;
+ button.textContent='AI กำลังคิด...';
+
+ $('aiStatus').textContent='กำลังเชื่อมต่อ Groq...';
+ $('aiOutput').textContent='กำลังประมวลผล...';
+ $('apply').classList.add('hidden');
+
+ aiAnswer='';
+ aiCode='';
+
+ try{
+  const response=await fetch('/api/ai',{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({
+    model:$('model').value,
+    message:
+     task+
+     '\n\nกฎเพิ่มเติม: ShellunSnail คือภาษาเขียนเว็บไซต์ที่ใช้คำสั่งภาษาไทย หากผู้ใช้สั่งแก้หรือสร้าง ให้ส่งไฟล์ ShellunSnail ฉบับเต็ม โดยใช้ไวยากรณ์ภาษาไทยที่รองรับ และห้ามใช้ HTML แทนคำสั่งภาษาไทย ยกเว้นส่วน HTML ขั้นสูง',
+    code:$('code').value
+   })
+  });
+
+  const data=await response.json();
+
+  if(!response.ok){
+   throw new Error(data.error||'HTTP '+response.status);
+  }
+
+  aiAnswer=data.answer||'ไม่มีคำตอบ';
+  aiCode=extractAICode(aiAnswer);
+
+  $('aiOutput').textContent=aiAnswer;
+  $('aiStatus').textContent='AI ตอบกลับแล้ว';
+
+  if(aiCode){
+   $('apply').classList.remove('hidden');
+  }
+
+ }catch(error){
+  $('aiOutput').textContent='Error: '+error.message;
+  $('aiStatus').textContent='เชื่อมต่อ AI ไม่สำเร็จ';
+ }finally{
+  button.disabled=false;
+  button.textContent='ส่งให้ AI';
+ }
+}
+
+function applyAI(){
+ if(!aiCode)return;
+
+ $('code').value=aiCode;
+ log('นำโค้ด AI เข้า Editor แล้ว');
+ page('editor');
+}
+
+async function copyAI(){
+ if(!aiAnswer)return;
+
+ try{
+  await navigator.clipboard.writeText(aiAnswer);
+  $('aiStatus').textContent='คัดลอกแล้ว';
+ }catch(error){
+  $('aiStatus').textContent='คัดลอกไม่สำเร็จ';
+ }
+}
+
+function clearAI(){
+ $('aiTask').value='';
+ $('aiOutput').textContent='รอคำสั่ง...';
+ $('aiStatus').textContent='ล้างแล้ว';
+ $('apply').classList.add('hidden');
+ aiAnswer='';
+ aiCode='';
+}
+
+/* START */
+
+window.addEventListener('online',()=>{
+ $('connection').textContent='● เชื่อมต่ออินเทอร์เน็ต';
+});
+
+window.addEventListener('offline',()=>{
+ $('connection').textContent='● ไม่มีอินเทอร์เน็ต';
+});
+
+$('connection').textContent=navigator.onLine
+ ?'● เชื่อมต่ออินเทอร์เน็ต'
+ :'● ไม่มีอินเทอร์เน็ต';
+
+$('code').value=examples.hello;
+</script>
+</body>
+</html>
